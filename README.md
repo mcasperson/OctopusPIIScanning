@@ -8,6 +8,7 @@ callback function, where the PII detection logic is implemented. It scans:
 * **Library variable sets** - every variable in every library variable set.
 * **Projects** - every project variable. For Config-as-Code projects, the variables stored in
   git on the project's default branch are scanned too.
+* **Tenants** - every tenant project variable (the values tenants supply for project templates).
 * **Deployments** - the raw task log of every deployment.
 
 The script only reads from Octopus. It never modifies anything.
@@ -36,7 +37,7 @@ python scan_octopus.py --space Spaces-1 --server https://example.octopus.app --a
 | `--server`  | The Octopus server URL.                         | `OCTOPUS_CLI_SERVER` env var     |
 | `--api-key` | The Octopus API key.                            | `OCTOPUS_API_KEY` env var        |
 
-The API key needs read access to variables, projects, deployments and task logs in the space.
+The API key needs read access to variables, projects, tenants, deployments and task logs in the space.
 
 ## Implementing the scan
 
@@ -47,6 +48,7 @@ to implement the actual PII scanning logic.
 |-------------------|-------------------------------------|--------------------------|
 | Library variable  | `<LibraryVariableSetId>/<VariableId>`, e.g. `LibraryVariableSets-1/1a2b3c...` | The variable value |
 | Project variable  | `<ProjectId>/<VariableId>`, e.g. `Projects-1/1a2b3c...` | The variable value |
+| Tenant project variable | `<TenantId>/<VariableId>`, e.g. `Tenants-1/TenantVariables-1` | The variable value |
 | Deployment log    | `<DeploymentId>`, e.g. `Deployments-123` | The full deployment log text |
 
 Notes:

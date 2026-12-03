@@ -5,6 +5,7 @@ Scan an Octopus Deploy space for PII.
 Walks the following resources in a space and passes each value to a callback:
   * Library variable sets (every variable in every set)
   * Projects (every project variable)
+  * Tenants (every tenant project variable)
   * Deployments (the raw task log of every deployment)
 
 Usage:
@@ -38,7 +39,8 @@ def scan_value(source_id, value):
 
     :param source_id: The ID of the Octopus resource the value came from.
                       For variables this is "<OwnerId>/<VariableId>",
-                      e.g. "LibraryVariableSets-1/1a2b3c...".
+                      e.g. "LibraryVariableSets-1/1a2b3c...". For tenant project variables
+                      the owner is the tenant, e.g. "Tenants-1/TenantVariables-1".
                       For deployment logs this is the Deployment ID, e.g. "Deployments-123".
     :param value:     The value of the resource (a variable value or the deployment log text).
     """
@@ -195,6 +197,22 @@ def scan_projects(client, space_id, callback):
             scan_variables(project["Id"], variable_set.get("Variables", []), callback)
 
 
+def scan_tenant_project_variables(client, space_id, callback):
+    for tenant in client.get_paged(f"/api/{space_id}/tenants"):
+        tenant_variables = client.get_json(f"/api/{space_id}/tenants/{tenant['Id']}/projectvariables")
+        if tenant_variables is None:
+            continue
+        variables = []
+        for variable in tenant_variables.get("Variables") or []:
+            value = variable.get("Value")
+            # Sensitive tenant variable values are returned as an object that never contains
+            # the actual value, so treat them the same as other sensitive variables.
+            if isinstance(value, dict):
+                value = None
+            variables.append(dict(variable, Value=value))
+        scan_variables(tenant["Id"], variables, callback)
+
+
 def scan_deployments(client, space_id, callback):
     for deployment in client.get_paged(f"/api/{space_id}/deployments"):
         try:
@@ -227,6 +245,7 @@ def main():
 
         scan_library_variable_sets(client, space_id, scan_value)
         scan_projects(client, space_id, scan_value)
+        scan_tenant_project_variables(client, space_id, scan_value)
         scan_deployments(client, space_id, scan_value)
     except OctopusAuthError as e:
         print(f"ERROR: {e}", file=sys.stderr)
